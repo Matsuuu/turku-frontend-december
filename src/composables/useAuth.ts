@@ -35,6 +35,7 @@ export function useAuth() {
     return supabase.auth.signInWithOtp({
       email: email.trim(),
       options: {
+        shouldCreateUser: false,
         emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}admin/`,
       },
     })

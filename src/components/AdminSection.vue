@@ -5,6 +5,7 @@ import type { Poll, PollOption, PollVote } from '../lib/database.types'
 import { useAuth } from '../composables/useAuth'
 import { useN8nAdmin } from '../composables/useN8nAdmin'
 import OpenPrsCard from './OpenPrsCard.vue'
+import WorkloadsTracker from './WorkloadsTracker.vue'
 
 interface PollWithDetails extends Poll {
   options: PollOption[]
@@ -26,6 +27,7 @@ const {
   secretKey,
   refreshN8nSecret,
   resetN8nSecret,
+  n8nRequest,
 } = useN8nAdmin()
 
 const email = ref('')
@@ -43,6 +45,8 @@ const newOptions = ref<string[]>(['', ''])
 const activateImmediately = ref(false)
 const creatingPoll = ref(false)
 const busyPollId = ref<string | null>(null)
+const sendingAgentPollId = ref<string | null>(null)
+const agentStatusByPoll = ref<Record<string, { ok: boolean; message: string }>>({})
 
 async function handleSendMagicLink() {
   if (!email.value.trim() || sendingLink.value) return
@@ -229,6 +233,59 @@ function optionVoteCount(pollItem: PollWithDetails, optionId: string): number {
   return pollItem.votes.filter((v) => v.option_id === optionId).length
 }
 
+async function sendPollToAgent(pollItem: PollWithDetails) {
+  if (!secretLoaded.value || sendingAgentPollId.value) return
+
+  sendingAgentPollId.value = pollItem.id
+  delete agentStatusByPoll.value[pollItem.id]
+
+  const totalVotes = pollItem.votes.length
+  const results = pollItem.options.map((opt) => {
+    const votes = optionVoteCount(pollItem, opt.id)
+    return {
+      optionId: opt.id,
+      label: opt.label,
+      position: opt.position,
+      votes,
+      percentage: totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0,
+    }
+  })
+
+  const maxVotes = results.reduce((max, r) => Math.max(max, r.votes), 0)
+  const winners = maxVotes > 0 ? results.filter((r) => r.votes === maxVotes) : []
+
+  const payload = {
+    poll: {
+      id: pollItem.id,
+      question: pollItem.question,
+      is_active: pollItem.is_active,
+      created_at: pollItem.created_at,
+    },
+    totalVotes,
+    results,
+    winners,
+    sentAt: new Date().toISOString(),
+  }
+
+  try {
+    await n8nRequest('/webhook/poll-change-request', {
+      method: 'POST',
+      body: payload,
+    })
+    agentStatusByPoll.value[pollItem.id] = {
+      ok: true,
+      message: 'Sent to agent.',
+    }
+  } catch (err) {
+    agentStatusByPoll.value[pollItem.id] = {
+      ok: false,
+      message: err instanceof Error ? err.message : 'Failed to send to agent.',
+    }
+  } finally {
+    sendingAgentPollId.value = null
+  }
+}
+
 let adminChannel: ReturnType<typeof supabase.channel> | null = null
 
 function startAdminRealtime() {
@@ -250,22 +307,30 @@ function stopAdminRealtime() {
   adminChannel = null
 }
 
-watch(user, (nextUser) => {
+watch(user, async (nextUser) => {
   if (nextUser) {
-    void fetchAllPolls()
-    void refreshN8nSecret()
-    startAdminRealtime()
+    const result = await refreshN8nSecret()
+    if (result.isAdmin) {
+      void fetchAllPolls()
+      startAdminRealtime()
+    } else {
+      stopAdminRealtime()
+      polls.value = []
+    }
   } else {
     stopAdminRealtime()
     resetN8nSecret()
+    polls.value = []
   }
 })
 
-onMounted(() => {
+onMounted(async () => {
   if (user.value) {
-    void fetchAllPolls()
-    void refreshN8nSecret()
-    startAdminRealtime()
+    const result = await refreshN8nSecret()
+    if (result.isAdmin) {
+      void fetchAllPolls()
+      startAdminRealtime()
+    }
   }
 })
 
@@ -354,74 +419,147 @@ onUnmounted(() => {
       </p>
     </div>
 
+    <!-- Checking admin authorization -->
+    <p v-else-if="secretLoading && !isAdmin" class="py-4 text-sm text-slate-500">
+      Verifying admin access...
+    </p>
+
+    <!-- Signed in, but not an authorized admin -->
+    <div
+      v-else-if="!isAdmin"
+      class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-900"
+    >
+      <p class="font-semibold">Access denied</p>
+      <p class="mt-1 text-xs text-amber-800">
+        <strong>{{ user.email }}</strong> is not authorized to access the admin panel.
+      </p>
+    </div>
+
     <!-- Authenticated admin panel -->
     <div v-else class="space-y-8">
-      <!-- n8n webhook secret status -->
-      <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs">
-        <div class="space-y-0.5">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="font-semibold text-slate-700">n8n Webhook Secret</span>
-            <span
-              v-if="secretLoading"
-              class="rounded-full bg-slate-200 px-2 py-0.5 font-medium text-slate-600"
-            >
-              Checking...
-            </span>
-            <span
-              v-else-if="secretLoaded"
-              class="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800"
-            >
-              Loaded in memory
-            </span>
-            <span
-              v-else-if="!isAdmin"
-              class="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800"
-            >
-              Not an admin
-            </span>
-            <span
-              v-else
-              class="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800"
-            >
-              Not configured
-            </span>
-          </div>
-          <p v-if="secretError" class="text-red-600">
-            {{ secretError }}
-          </p>
-          <p v-else-if="secretLoaded" class="text-slate-500">
-            Ready — Basic Auth header attached automatically for
-            <code class="rounded bg-slate-200/70 px-1 py-0.5">{{ n8nBaseUrl }}</code>.
-          </p>
-          <p v-else-if="!secretLoading && !isAdmin" class="text-slate-500">
-            Add your email to <code class="rounded bg-slate-200/70 px-1 py-0.5">public.admin_users</code> in Supabase to pull secrets.
-          </p>
-          <p v-else-if="!secretLoading" class="text-slate-500">
-            Set <code class="rounded bg-slate-200/70 px-1 py-0.5">{{ nameKey }}</code> and
-            <code class="rounded bg-slate-200/70 px-1 py-0.5">{{ secretKey }}</code> in
-            <code class="rounded bg-slate-200/70 px-1 py-0.5">public.app_secrets</code>.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          :disabled="secretLoading"
-          class="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-          @click="refreshN8nSecret"
-        >
-          Reload
-        </button>
-      </div>
-
-      <!-- Open PRs from n8n -->
-      <OpenPrsCard />
-
       <p
         v-if="adminError"
         class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
       >
         {{ adminError }}
       </p>
+
+      <!-- Polls list -->
+      <div>
+        <div class="mb-3 flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-slate-800">
+            All polls ({{ polls.length }})
+          </h3>
+          <button
+            type="button"
+            class="text-xs font-medium text-slate-500 hover:text-slate-800"
+            @click="fetchAllPolls"
+          >
+            Refresh
+          </button>
+        </div>
+
+        <p v-if="loadingPolls && polls.length === 0" class="py-4 text-sm text-slate-500">
+          Loading polls...
+        </p>
+
+        <p v-else-if="polls.length === 0" class="py-4 text-sm text-slate-500">
+          No polls created yet. Add one below to get started.
+        </p>
+
+        <div v-else class="space-y-3">
+          <article
+            v-for="pollItem in polls"
+            :key="pollItem.id"
+            class="rounded-lg border p-4 transition-colors"
+            :class="
+              pollItem.is_active
+                ? 'border-emerald-300 bg-emerald-50/30'
+                : 'border-slate-200 bg-white'
+            "
+          >
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span
+                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium"
+                    :class="
+                      pollItem.is_active
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-slate-100 text-slate-600'
+                    "
+                  >
+                    {{ pollItem.is_active ? 'Active' : 'Inactive' }}
+                  </span>
+                  <span class="text-xs text-slate-500">
+                    {{ pollItem.votes.length }} {{ pollItem.votes.length === 1 ? 'vote' : 'votes' }}
+                  </span>
+                </div>
+                <h4 class="mt-1.5 text-base font-semibold text-slate-900">
+                  {{ pollItem.question }}
+                </h4>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  :disabled="!secretLoaded || sendingAgentPollId === pollItem.id"
+                  class="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  @click="sendPollToAgent(pollItem)"
+                >
+                  {{ sendingAgentPollId === pollItem.id ? 'Sending...' : 'Send to agent' }}
+                </button>
+                <button
+                  type="button"
+                  :disabled="busyPollId === pollItem.id"
+                  class="rounded-md px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50"
+                  :class="
+                    pollItem.is_active
+                      ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                  "
+                  @click="togglePollActive(pollItem)"
+                >
+                  {{ pollItem.is_active ? 'Deactivate' : 'Set active' }}
+                </button>
+                <button
+                  type="button"
+                  :disabled="busyPollId === pollItem.id"
+                  class="rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  @click="deletePoll(pollItem)"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+
+            <p
+              v-if="agentStatusByPoll[pollItem.id]"
+              class="mt-2.5 rounded-md border px-2.5 py-1.5 text-xs"
+              :class="
+                agentStatusByPoll[pollItem.id].ok
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-red-200 bg-red-50 text-red-700'
+              "
+            >
+              {{ agentStatusByPoll[pollItem.id].message }}
+            </p>
+
+            <ul class="mt-3 space-y-1 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
+              <li
+                v-for="opt in pollItem.options"
+                :key="opt.id"
+                class="flex items-center justify-between"
+              >
+                <span>{{ opt.label }}</span>
+                <span class="font-medium text-slate-800">
+                  {{ optionVoteCount(pollItem, opt.id) }}
+                </span>
+              </li>
+            </ul>
+          </article>
+        </div>
+      </div>
 
       <!-- Create new poll -->
       <form class="space-y-4 rounded-lg border border-slate-200 bg-slate-50/70 p-4" @submit.prevent="createPoll">
@@ -495,101 +633,67 @@ onUnmounted(() => {
         </div>
       </form>
 
-      <!-- Polls list -->
-      <div>
-        <div class="mb-3 flex items-center justify-between">
-          <h3 class="text-sm font-semibold text-slate-800">
-            All polls ({{ polls.length }})
-          </h3>
-          <button
-            type="button"
-            class="text-xs font-medium text-slate-500 hover:text-slate-800"
-            @click="fetchAllPolls"
-          >
-            Refresh
-          </button>
+      <!-- Workloads tracker -->
+      <WorkloadsTracker />
+
+      <!-- Open PRs from n8n -->
+      <OpenPrsCard />
+
+      <!-- n8n webhook secret status -->
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs">
+        <div class="space-y-0.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-semibold text-slate-700">n8n Webhook Secret</span>
+            <span
+              v-if="secretLoading"
+              class="rounded-full bg-slate-200 px-2 py-0.5 font-medium text-slate-600"
+            >
+              Checking...
+            </span>
+            <span
+              v-else-if="secretLoaded"
+              class="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800"
+            >
+              Loaded in memory
+            </span>
+            <span
+              v-else-if="!isAdmin"
+              class="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800"
+            >
+              Not an admin
+            </span>
+            <span
+              v-else
+              class="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800"
+            >
+              Not configured
+            </span>
+          </div>
+          <p v-if="secretError" class="text-red-600">
+            {{ secretError }}
+          </p>
+          <p v-else-if="secretLoaded" class="text-slate-500">
+            Ready — Basic Auth header attached automatically for
+            <code class="rounded bg-slate-200/70 px-1 py-0.5">{{ n8nBaseUrl }}</code>.
+          </p>
+          <p v-else-if="!secretLoading && !isAdmin" class="text-slate-500">
+            Add your email to <code class="rounded bg-slate-200/70 px-1 py-0.5">public.admin_users</code> in Supabase to pull secrets.
+          </p>
+          <p v-else-if="!secretLoading" class="text-slate-500">
+            Set <code class="rounded bg-slate-200/70 px-1 py-0.5">{{ nameKey }}</code> and
+            <code class="rounded bg-slate-200/70 px-1 py-0.5">{{ secretKey }}</code> in
+            <code class="rounded bg-slate-200/70 px-1 py-0.5">public.app_secrets</code>.
+          </p>
         </div>
 
-        <p v-if="loadingPolls && polls.length === 0" class="py-4 text-sm text-slate-500">
-          Loading polls...
-        </p>
-
-        <p v-else-if="polls.length === 0" class="py-4 text-sm text-slate-500">
-          No polls created yet. Add one above to get started.
-        </p>
-
-        <div v-else class="space-y-3">
-          <article
-            v-for="pollItem in polls"
-            :key="pollItem.id"
-            class="rounded-lg border p-4 transition-colors"
-            :class="
-              pollItem.is_active
-                ? 'border-emerald-300 bg-emerald-50/30'
-                : 'border-slate-200 bg-white'
-            "
-          >
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span
-                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium"
-                    :class="
-                      pollItem.is_active
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-slate-100 text-slate-600'
-                    "
-                  >
-                    {{ pollItem.is_active ? 'Active' : 'Inactive' }}
-                  </span>
-                  <span class="text-xs text-slate-500">
-                    {{ pollItem.votes.length }} {{ pollItem.votes.length === 1 ? 'vote' : 'votes' }}
-                  </span>
-                </div>
-                <h4 class="mt-1.5 text-base font-semibold text-slate-900">
-                  {{ pollItem.question }}
-                </h4>
-              </div>
-
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  :disabled="busyPollId === pollItem.id"
-                  class="rounded-md px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50"
-                  :class="
-                    pollItem.is_active
-                      ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                      : 'bg-emerald-600 text-white hover:bg-emerald-700'
-                  "
-                  @click="togglePollActive(pollItem)"
-                >
-                  {{ pollItem.is_active ? 'Deactivate' : 'Set active' }}
-                </button>
-                <button
-                  type="button"
-                  :disabled="busyPollId === pollItem.id"
-                  class="rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-                  @click="deletePoll(pollItem)"
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-
-            <ul class="mt-3 space-y-1 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
-              <li
-                v-for="opt in pollItem.options"
-                :key="opt.id"
-                class="flex items-center justify-between"
-              >
-                <span>{{ opt.label }}</span>
-                <span class="font-medium text-slate-800">
-                  {{ optionVoteCount(pollItem, opt.id) }}
-                </span>
-              </li>
-            </ul>
-          </article>
-        </div>
+        <button
+          type="button"
+          :disabled="secretLoading"
+          class="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+          @click="refreshN8nSecret"
+        >
+          Reload
+        </button>
       </div>
     </div>
   </section>

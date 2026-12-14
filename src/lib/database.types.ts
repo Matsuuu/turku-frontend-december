@@ -169,6 +169,47 @@ export type Database = {
         }
         Relationships: []
       }
+      workloads: {
+        Row: {
+          created_at: string
+          details: string | null
+          finished_at: string | null
+          id: string
+          poll_id: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          details?: string | null
+          finished_at?: string | null
+          id?: string
+          poll_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          details?: string | null
+          finished_at?: string | null
+          id?: string
+          poll_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workloads_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "polls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -188,3 +229,4 @@ export type Database = {
 export type Poll = Database["public"]["Tables"]["polls"]["Row"]
 export type PollOption = Database["public"]["Tables"]["poll_options"]["Row"]
 export type PollVote = Database["public"]["Tables"]["poll_votes"]["Row"]
+export type Workload = Database["public"]["Tables"]["workloads"]["Row"]
