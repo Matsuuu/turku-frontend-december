@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowLeft } from '@lucide/vue'
 import AdminSection from './components/AdminSection.vue'
 
 const pollUrl = import.meta.env.BASE_URL
@@ -19,9 +20,10 @@ const pollUrl = import.meta.env.BASE_URL
 
         <a
           :href="pollUrl"
-          class="shrink-0 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
         >
-          &larr; Back to poll
+          <ArrowLeft class="h-3.5 w-3.5" />
+          Back to poll
         </a>
       </div>
     </header>

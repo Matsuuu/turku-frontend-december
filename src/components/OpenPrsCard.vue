@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { ExternalLink, GitBranch, GitPullRequest, RefreshCw } from '@lucide/vue'
 import { useN8nAdmin } from '../composables/useN8nAdmin'
 
 interface PullRequestItem {
@@ -91,7 +92,10 @@ watch(
   <div class="rounded-lg border border-slate-200 bg-white p-4">
     <div class="mb-3 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2">
-        <h3 class="text-sm font-semibold text-slate-800">Open PRs</h3>
+        <h3 class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+          <GitPullRequest class="h-4 w-4 text-slate-500" />
+          Open PRs
+        </h3>
         <span
           v-if="totalCount !== null"
           class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
@@ -103,9 +107,10 @@ watch(
       <button
         type="button"
         :disabled="!secretLoaded || loading"
-        class="text-xs font-medium text-slate-500 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+        class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
         @click="fetchOpenPrs"
       >
+        <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" />
         {{ loading ? 'Loading...' : 'Refresh' }}
       </button>
     </div>
@@ -145,9 +150,10 @@ watch(
               :href="prLink(pr)!"
               target="_blank"
               rel="noopener noreferrer"
-              class="text-sm font-medium text-indigo-700 hover:underline"
+              class="inline-flex items-center gap-1 text-sm font-medium text-indigo-700 hover:underline"
             >
               {{ pr.title || 'Untitled PR' }}
+              <ExternalLink class="h-3 w-3 shrink-0" />
             </a>
             <span v-else class="text-sm font-medium text-slate-800">
               {{ pr.title || 'Untitled PR' }}
@@ -162,7 +168,8 @@ watch(
 
           <p class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
             <span v-if="prAuthor(pr)">by {{ prAuthor(pr) }}</span>
-            <span v-if="prBranch(pr)" class="font-mono text-[11px] text-slate-400">
+            <span v-if="prBranch(pr)" class="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
+              <GitBranch class="h-3 w-3" />
               {{ prBranch(pr) }}
             </span>
             <span v-if="prDate(pr)">{{ prDate(pr) }}</span>

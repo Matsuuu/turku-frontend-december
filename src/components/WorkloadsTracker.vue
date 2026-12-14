@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { Activity, CheckCircle2, Clock, Loader2, RefreshCw, XCircle } from '@lucide/vue'
 import { supabase } from '../lib/supabase'
 import type { Workload } from '../lib/database.types'
 
@@ -93,12 +94,15 @@ onUnmounted(() => {
   <div class="rounded-lg border border-slate-200 bg-white p-4">
     <div class="mb-3 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2">
-        <h3 class="text-sm font-semibold text-slate-800">Workloads</h3>
+        <h3 class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+          <Activity class="h-4 w-4 text-slate-500" />
+          Workloads
+        </h3>
         <span
           v-if="activeWorkloads.length > 0"
           class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700"
         >
-          <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-600" />
+          <Loader2 class="h-3 w-3 animate-spin" />
           {{ activeWorkloads.length }} in progress
         </span>
         <span
@@ -111,9 +115,10 @@ onUnmounted(() => {
 
       <button
         type="button"
-        class="text-xs font-medium text-slate-500 hover:text-slate-800"
+        class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800"
         @click="fetchWorkloads"
       >
+        <RefreshCw class="h-3.5 w-3.5" />
         Refresh
       </button>
     </div>
@@ -143,7 +148,8 @@ onUnmounted(() => {
         >
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="h-2 w-2 shrink-0 animate-pulse rounded-full bg-indigo-600" />
+              <Loader2 v-if="item.status === 'in_progress'" class="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-600" />
+              <Clock v-else class="h-3.5 w-3.5 shrink-0 text-amber-600" />
               <span class="text-sm font-semibold text-indigo-950">
                 {{ item.title }}
               </span>
@@ -173,6 +179,8 @@ onUnmounted(() => {
         >
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
+              <CheckCircle2 v-if="item.status === 'finished'" class="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+              <XCircle v-else class="h-3.5 w-3.5 shrink-0 text-red-500" />
               <span class="text-sm font-medium text-slate-800">
                 {{ item.title }}
               </span>

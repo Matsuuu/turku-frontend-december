@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Shield } from '@lucide/vue'
 import ActivePoll from './components/ActivePoll.vue'
 import PollQrCode from './components/PollQrCode.vue'
 
@@ -20,8 +21,9 @@ const adminUrl = `${import.meta.env.BASE_URL}admin/`
 
         <a
           :href="adminUrl"
-          class="shrink-0 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
         >
+          <Shield class="h-3.5 w-3.5" />
           Admin
         </a>
       </div>
@@ -31,5 +33,9 @@ const adminUrl = `${import.meta.env.BASE_URL}admin/`
       <ActivePoll :refresh-key="0" />
       <PollQrCode />
     </main>
+
+    <footer class="mx-auto max-w-2xl px-4 pb-8 text-center text-xs text-slate-400">
+      Sorry if this looks like AI slop, it is
+    </footer>
   </div>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { Check, Radio, Send, Vote } from '@lucide/vue'
 import { supabase } from '../lib/supabase'
 import type { Poll, PollOption, PollVote } from '../lib/database.types'
 import { getDeviceId, getLocalVotedOption, setLocalVotedOption } from '../lib/device'
@@ -228,15 +229,16 @@ onUnmounted(() => {
 <template>
   <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
     <div class="mb-4 flex items-center justify-between gap-2">
-      <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">
+      <h2 class="inline-flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-slate-500">
+        <Vote class="h-4 w-4 text-indigo-500" />
         Live Poll
       </h2>
       <span
         v-if="poll"
         class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700"
       >
-        <span
-          class="h-1.5 w-1.5 rounded-full bg-emerald-500"
+        <Radio
+          class="h-3.5 w-3.5 text-emerald-500"
           :class="{ 'animate-pulse': isRealtimeConnected }"
         />
         {{ isRealtimeConnected ? 'Live' : 'Active' }}
@@ -294,8 +296,9 @@ onUnmounted(() => {
           <button
             type="submit"
             :disabled="!selectedOptionId || submitting"
-            class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
+            <Send class="h-4 w-4" />
             {{ submitting ? 'Submitting...' : 'Submit answer' }}
           </button>
         </div>
@@ -313,12 +316,13 @@ onUnmounted(() => {
           "
         >
           <div class="flex items-center justify-between gap-2 text-sm">
-            <span class="font-medium text-slate-800">
+            <span class="inline-flex items-center gap-1.5 font-medium text-slate-800">
               {{ option.label }}
               <span
                 v-if="votedOptionId === option.id"
-                class="ml-1.5 rounded bg-indigo-100 px-1.5 py-0.5 text-xs font-medium text-indigo-700"
+                class="inline-flex items-center gap-1 rounded bg-indigo-100 px-1.5 py-0.5 text-xs font-medium text-indigo-700"
               >
+                <Check class="h-3 w-3" />
                 Your vote
               </span>
             </span>
