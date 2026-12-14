@@ -1,0 +1,35 @@
+<script setup lang="ts">
+import ActivePoll from './components/ActivePoll.vue'
+import PollQrCode from './components/PollQrCode.vue'
+
+const adminUrl = `${import.meta.env.BASE_URL}admin/`
+</script>
+
+<template>
+  <div class="min-h-screen bg-slate-50">
+    <header class="border-b border-slate-200 bg-white">
+      <div class="mx-auto flex max-w-2xl items-center justify-between gap-4 px-4 py-6">
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900">
+            Turku &lt;3 Frontend December Polling platform
+          </h1>
+          <p class="mt-1 text-sm text-slate-500">
+            Answer the active poll below — one vote per device.
+          </p>
+        </div>
+
+        <a
+          :href="adminUrl"
+          class="shrink-0 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+        >
+          Admin
+        </a>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-2xl space-y-8 px-4 py-8">
+      <ActivePoll :refresh-key="0" />
+      <PollQrCode />
+    </main>
+  </div>
+</template>
