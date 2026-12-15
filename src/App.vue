@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Shield } from '@lucide/vue'
 import ActivePoll from './components/ActivePoll.vue'
+import AskAiGag from './components/AskAiGag.vue'
 import PollQrCode from './components/PollQrCode.vue'
 
 const adminUrl = `${import.meta.env.BASE_URL}admin/`
@@ -34,8 +35,10 @@ const adminUrl = `${import.meta.env.BASE_URL}admin/`
       <PollQrCode />
     </main>
 
-    <footer class="mx-auto max-w-2xl px-4 pb-8 text-center text-xs text-slate-400">
+    <footer class="mx-auto max-w-2xl px-4 pb-20 text-center text-xs text-slate-400">
       Sorry if this looks like AI slop, it is
     </footer>
+
+    <AskAiGag />
   </div>
 </template>
