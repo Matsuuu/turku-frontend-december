@@ -13,7 +13,7 @@ const adminUrl = `${import.meta.env.BASE_URL}admin/`
       <div class="mx-auto flex max-w-2xl items-center justify-between gap-4 px-4 py-6">
         <div>
           <h1 class="text-2xl font-bold tracking-tight text-slate-900">
-            Matias tries his best on stage
+            Turku &lt;3 Frontend December Polling platform
           </h1>
           <p class="mt-1 text-sm text-slate-500">
             Answer the active poll below — one vote per device.
