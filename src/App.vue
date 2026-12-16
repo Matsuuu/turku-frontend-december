@@ -8,7 +8,7 @@ const adminUrl = `${import.meta.env.BASE_URL}admin/`
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50">
+  <div class="min-h-screen bg-green-100">
     <header class="border-b border-slate-200 bg-white">
       <div class="mx-auto flex max-w-2xl items-center justify-between gap-4 px-4 py-6">
         <div>
